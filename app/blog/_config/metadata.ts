@@ -12,6 +12,29 @@ export interface BlogMeta {
 
 const BLOG_METADATA: BlogMeta[] = [
   {
+    id: 46,
+    slug: 'replacing-a-failing-usb-disk-ddrescue',
+    title: 'Home Lab: Moving Out of a Dying Disk',
+    description:
+      'Replacing a failing USB drive: rescuing data with ddrescue, mapping bad blocks back to files, and moving to LVM on a new disk',
+    date: '2026-12-10',
+    hidden: false,
+    tags: [
+      'home-lab',
+      'self-hosted',
+      'linux',
+      'smart',
+      'hdd',
+      'ddrescue',
+      'lvm',
+      'ext4',
+      'backup',
+      'ansible',
+      'iac',
+    ],
+    file: 'building-my-home-server-p15',
+  },
+  {
     id: 45,
     slug: 'usb-disk-manage-shutdown-emergency-retract',
     title: 'Home Lab: The Shutdown That Was Killing My Disk',

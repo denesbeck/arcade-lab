@@ -10,6 +10,8 @@ import cloudgoat from '@/../public/blog/covers/cloudgoat_aws.png'
 import cloudgoatX from '@/../public/blog/covers/cloudgoat_aws_x.png'
 import developingMyOwnVcs from '@/../public/blog/covers/developing_my_own_vcs.png'
 import developingMyOwnVcsX from '@/../public/blog/covers/developing_my_own_vcs_x.png'
+import failingDisk from '@/../public/blog/covers/failing_disk.png'
+import failingDiskX from '@/../public/blog/covers/failing_disk_x.png'
 import fromJsonToSqlite from '@/../public/blog/covers/from_json_to_sqlite.png'
 import fromJsonToSqliteX from '@/../public/blog/covers/from_json_to_sqlite_x.png'
 import grpc from '@/../public/blog/covers/grpc.png'
@@ -34,13 +36,21 @@ import { BlogCover, BlogEntry } from '../_interfaces/blog'
 import BLOG_METADATA from './metadata'
 
 const COVERS: Record<number, BlogCover> = {
+  46: {
+    image: failingDisk,
+    original: failingDisk,
+    xImage: failingDiskX,
+    alt: 'failing_disk',
+    ogImage: '/blog/covers/failing_disk.png',
+    ogImageX: '/blog/covers/failing_disk_x.png',
+  },
   45: {
-    image: buildHomeServer,
-    original: buildHomeServer,
-    xImage: buildHomeServerX,
-    alt: 'build_home_server',
-    ogImage: '/blog/covers/building_home_server.png',
-    ogImageX: '/blog/covers/building_home_server_x.png',
+    image: failingDisk,
+    original: failingDisk,
+    xImage: failingDiskX,
+    alt: 'failing_disk',
+    ogImage: '/blog/covers/failing_disk.png',
+    ogImageX: '/blog/covers/failing_disk_x.png',
   },
   44: {
     image: backstageMcpOauth,

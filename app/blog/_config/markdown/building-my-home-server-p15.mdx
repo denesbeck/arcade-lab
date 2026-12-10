@@ -1,0 +1,154 @@
+# 🚚 Home Lab: Moving Out of a Dying Disk
+
+_Replacing a failing USB drive: rescuing data with ddrescue, finding out which files didn't make it, and switching the server over_
+
+[Last time](/blog/usb-disk-manage-shutdown-emergency-retract) I found out my server had been cutting power to its USB disks mid-spin for months, fixed it with one udev rule, and concluded the WD Elements drive was going to be retired anyway. It had three bad regions, and the pending sector count was slowly creeping up.
+
+The next day the creeping stopped and it ran. A few hours after a normal boot, with nothing reading from it, the drive's own counters went from **8 to 47 pending sectors**, and kept climbing. I unmounted it, stopped everything that used it, and pulled the cable. It stayed unplugged until the replacement arrived. This post is about the move.
+
+## 🛒 The replacement
+
+The WD was a 2.5" portable drive: 5400 rpm, bus-powered and **SMR**, which makes write and repair behaviour hard to predict. For the replacement I wanted the opposite on every point:
+
+- **3.5" CMR**, built to run 24/7: a Seagate IronWolf, 8 TB.
+- **Its own 12V power supply**, in an Axagon USB 3.2 enclosure, so it doesn't depend on what a USB port can deliver.
+- **Bigger than the old one**, with room to grow.
+
+## 🗂️ Planning the new layout
+
+The old setup had two drives with fixed partitions:
+
+- **Seagate M3 (1 TB):** photos and private files
+- **WD Elements (5 TB):** movies, plus the local backup snapshots of the photos
+
+I wanted all the live data on the new drive, and that made one rule important: **a backup has to be on a different physical disk from its source.** If photos and their snapshots share a disk, one dead disk takes both, and you're left with only the off-site copy. So the snapshots moved to free space on the server's internal NVMe, and everything else went to the IronWolf.
+
+This time I used **LVM** instead of fixed partitions. One volume group on the whole disk, one logical volume per job, and about 1.2 TB deliberately left unassigned:
+
+```bash
+sudo vgcreate media /dev/disk/by-id/ata-ST8000VN004-...
+sudo lvcreate -L 5T  -n movies  media
+sudo lvcreate -L 1T  -n photos  media
+sudo lvcreate -L 10G -n private media
+```
+
+The private volume is small on purpose. The files there are tiny, and growing a logical volume later takes two commands, without unmounting anything. With fixed partitions, the old split had been permanent.
+
+## 🚑 Rescuing data from a failing disk
+
+The usual tool for copying files is `rsync`. On a failing drive it's the wrong one:
+
+- It reads file by file, so the drive head moves around.
+- When it hits a bad sector it retries, and every retry is more strain on a drive that's already struggling.
+- It doesn't keep a record of what it couldn't read.
+
+**`ddrescue`** is built for this. It copies a whole partition block by block, from start to end, and keeps a **mapfile** of what it read, what failed, and what it hasn't tried yet. The first pass (`-n`) reads straight through and skips anything slow or broken, so most of the data is secured as early as possible. The mapfile also makes the copy resumable: stop it, run the same command again, and it carries on where it left off.
+
+```bash
+sudo systemd-run --unit=wd-rescue \
+  ddrescue -f -n /dev/disk/by-id/ata-WDC_WD50NDZW-...-part1 \
+                 /dev/media/movies ~/wd-movies.map
+```
+
+Before plugging in the dying drive, two preparations:
+
+- **Stop the auto-mount timer.** My server retries any missing mount every minute. Left running, it would have mounted the WD read-write within 60 seconds, and the copy needs the source untouched.
+- **Keep the server on until the copy finished.** Each time the WD powered on, it started its own internal checks, and that's when its counters had jumped last time. So I disabled the daily reboot and skipped the evening shutdown for one night, to get the whole copy done in one power cycle.
+
+While the copy ran, the drive got visibly worse. The pending sector count went **54 → 169 → 740**, and it was over **1,000** by the end. That's the case for starting soon and copying once, rather than retrying until every block is read.
+
+### Knowing when to stop
+
+After the first pass, `ddrescue` had read everything except about **20 MB**, spread over 581 bad areas. Normally the next step is a retry pass (`-r3`) that goes back over the bad areas.
+
+I didn't do it. The drive holds only media I can download again, and every retry hammers exactly the areas that are failing. The 20 MB was almost certainly not worth another day of stress on that drive.
+
+## 🧩 Which files were damaged?
+
+A block-level copy doesn't tell you which *files* are broken. It just leaves zeros where it couldn't read. But the mapfile records exactly which ranges failed, and ext4 can map a block number back to a file.
+
+`ddrescuelog` turns the mapfile into a list of bad blocks, in the filesystem's 4 KiB units:
+
+```bash
+ddrescuelog -l- -b4096 ~/wd-movies.map > bad-blocks.txt
+```
+
+`debugfs` then maps the blocks to inodes, and the inodes to paths:
+
+```bash
+sudo debugfs -c -R "icheck $(tr '\n' ' ' < bad-blocks.txt)" /dev/media/movies
+sudo debugfs -c -R "ncheck <inodes>" /dev/media/movies
+```
+
+Do this **before** running `e2fsck` on the copy. `e2fsck` can repair damaged metadata, and afterwards the block-to-file mapping may no longer match what `ddrescue` saw.
+
+The result: **47 damaged files** out of the whole library, all of them videos. The 20 MB is spread across them, so on average each file has a few hundred kilobytes of zeros where data should be.
+
+They don't need to be re-downloaded in full. A torrent client checks every piece of a file against a hash, so a **force recheck** finds the corrupted pieces and downloads only those, not the whole file.
+
+After that, `e2fsck -f` checked the copy, and `resize2fs` grew the filesystem from the old 3.5 TB partition to the new 5 TB volume.
+
+## 📸 Photos and private files: the easy part
+
+The photos and private files came from the healthy Seagate, so plain `rsync` was the right tool here:
+
+```bash
+sudo rsync -aHAX /mnt/photos/ /srv/migrate/photos/
+```
+
+The `-a` matters for a reason beyond correctness. My off-site backup uses `aws s3 sync`, which decides what to upload by comparing **size and modification time**. A copy that reset the timestamps would look like 176 GB of changed photos, and on my upload speed that's two days of re-uploading. With `-a` the timestamps came over unchanged, so the sync only uploads what actually changed.
+
+I ran a first pass while the WD rescue was running, then a final `--delete` pass right before the switch, to pick up anything that had changed in between.
+
+## 🔀 The switch-over
+
+The mounts are defined in Ansible, so switching over was a vars change plus one cleanup. The playbook used to have one `lineinfile` task per mount. Now it loops over a dictionary:
+
+```yaml
+fstab_entries:
+  /mnt/private: "{{ private_mount }}"
+  /mnt/photos: "{{ photos_mount }}"
+  /mnt/movies: "{{ movies_mount }}"
+  /mnt/downloads: "{{ downloads_mount }}"
+  /mnt/backups: "{{ backups_mount }}"
+
+- name: Add mounts to /etc/fstab
+  lineinfile:
+    path: /etc/fstab
+    regexp: '^#?\S+\s{{ item.key }}\s'
+    line: "{{ item.value }}"
+  loop: "{{ fstab_entries | dict2items }}"
+```
+
+The `^#?` in the regexp also matches a line I had commented out by hand, so it gets replaced instead of duplicated. The entries now use LVM paths like `/dev/media/movies` instead of UUIDs. Those names only change if I rename the volume, and they're readable at a glance in fstab. Downloads also got their own volume, so a big download can't fill up the movie library.
+
+After the switch:
+
+- The first snapshots onto the NVMe ran on schedule and succeeded.
+- I removed the Alertmanager silences I'd added for the missing WD, so a real failure on the new disk can't be muted by mistake.
+- I turned the daily reboot back on.
+- I checked the shutdown fix from the last post: after a full power-off, the new drive's `Power-Off_Retract_Count` was **still 1**, the one from the factory. The udev rule works with the new enclosure too.
+
+## 🧾 Sending the old drive back
+
+The WD is still under warranty, so the last job is a claim. Its best evidence is stored on the drive itself, since SMART attributes and the self-test log live in the drive's own memory. Before the copy I saved its `smartctl -x` output, and I ran one more self-test. It failed with a read error, so the claim includes a failure from that same week.
+
+One thing to watch: Prometheus and Loki keep 15 days here, so the graphs of the pending count climbing were already expiring by the time I needed them. **If you're going to file a warranty claim, export the evidence when it happens**, not when the replacement arrives.
+
+The drive also held snapshots of private files, so it gets wiped before it's sent back.
+
+## 🧠 Lessons
+
+- **Use `ddrescue` on failing disks, not `rsync`.** One sequential pass, skip the bad parts, keep a mapfile.
+- **Make sure nothing auto-mounts the failing disk.** Its source partition must stay untouched while you copy it.
+- **Decide when to stop retrying.** For replaceable data, the retry pass was more risk than the last 20 MB was worth.
+- **Map the bad blocks to files before running `e2fsck`.** Afterwards the mapping may not match anymore.
+- **Preserve timestamps when you move data a sync tool watches.** Otherwise it looks like everything changed.
+- **Keep backups on a different disk from their source.** Moving to one big drive made that easy to get wrong.
+- **Export warranty evidence while it's fresh.** Monitoring retention will delete it for you.
+
+## 🎉 Outcome
+
+Everything live is on one healthy 8 TB CMR drive, split into volumes that can grow without re-partitioning. The local snapshots are on the internal NVMe, a different disk from their source, and the off-site copy in S3 kept its timestamps in sync. Out of a dying drive that had passed 1,000 pending sectors, 47 files were damaged, and each one needs only its broken pieces re-downloaded.
+
+The old WD is unplugged for good, apart from one last wipe before it goes back under warranty. The new drive got the same shutdown udev rule on its first boot.
