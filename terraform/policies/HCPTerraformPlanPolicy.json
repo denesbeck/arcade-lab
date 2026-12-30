@@ -1,0 +1,115 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadBuckets",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetAccelerateConfiguration",
+        "s3:GetBucketAcl",
+        "s3:GetBucketCORS",
+        "s3:GetBucketLocation",
+        "s3:GetBucketLogging",
+        "s3:GetBucketObjectLockConfiguration",
+        "s3:GetBucketPolicy",
+        "s3:GetBucketPublicAccessBlock",
+        "s3:GetBucketRequestPayment",
+        "s3:GetBucketTagging",
+        "s3:GetBucketVersioning",
+        "s3:GetBucketWebsite",
+        "s3:GetEncryptionConfiguration",
+        "s3:GetLifecycleConfiguration",
+        "s3:GetReplicationConfiguration",
+        "s3:ListBucket"
+      ],
+      "Resource": [
+        "arn:aws:s3:::arcade-lab-functions-*",
+        "arn:aws:s3:::arcade-lab-hashes-*",
+        "arn:aws:s3:::arcade-lab-layers-*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "s3:ResourceAccount": "791209948343"
+        }
+      }
+    },
+    {
+      "Sid": "ReadFunction",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:GetFunction",
+        "lambda:GetFunctionCodeSigningConfig",
+        "lambda:GetFunctionConfiguration",
+        "lambda:ListTags",
+        "lambda:ListVersionsByFunction"
+      ],
+      "Resource": [
+        "arn:aws:lambda:eu-central-1:791209948343:function:ArcadeLabContact",
+        "arn:aws:lambda:eu-central-1:791209948343:function:ArcadeLabContact:*"
+      ]
+    },
+    {
+      "Sid": "ReadParameters",
+      "Effect": "Allow",
+      "Action": [
+        "ssm:GetParameter",
+        "ssm:GetParameters",
+        "ssm:ListTagsForResource"
+      ],
+      "Resource": "arn:aws:ssm:eu-central-1:791209948343:parameter/arcade-lab.io/*"
+    },
+    {
+      "Sid": "DescribeParameters",
+      "Effect": "Allow",
+      "Action": "ssm:DescribeParameters",
+      "Resource": "*"
+    },
+    {
+      "Sid": "DescribeKeys",
+      "Effect": "Allow",
+      "Action": "kms:DescribeKey",
+      "Resource": "arn:aws:kms:eu-central-1:791209948343:key/*"
+    },
+    {
+      "Sid": "ReadSesIdentities",
+      "Effect": "Allow",
+      "Action": [
+        "ses:GetIdentityDkimAttributes",
+        "ses:GetIdentityVerificationAttributes"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ReadRoles",
+      "Effect": "Allow",
+      "Action": [
+        "iam:GetRole",
+        "iam:GetRolePolicy",
+        "iam:ListAttachedRolePolicies",
+        "iam:ListInstanceProfilesForRole",
+        "iam:ListRolePolicies",
+        "iam:ListRoleTags"
+      ],
+      "Resource": [
+        "arn:aws:iam::791209948343:role/ArcadeLabContactRole",
+        "arn:aws:iam::791209948343:role/ArcadeLabDeployRole",
+        "arn:aws:iam::791209948343:role/ArcadeLabInvokerRole"
+      ]
+    },
+    {
+      "Sid": "ReadOidcProviders",
+      "Effect": "Allow",
+      "Action": "iam:GetOpenIDConnectProvider",
+      "Resource": [
+        "arn:aws:iam::791209948343:oidc-provider/oidc.vercel.com/arcade-lab",
+        "arn:aws:iam::791209948343:oidc-provider/token.actions.githubusercontent.com"
+      ]
+    },
+    {
+      "Sid": "ListOidcProviders",
+      "Effect": "Allow",
+      "Action": "iam:ListOpenIDConnectProviders",
+      "Resource": "*"
+    }
+  ]
+}

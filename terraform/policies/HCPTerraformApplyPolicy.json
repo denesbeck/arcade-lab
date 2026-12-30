@@ -1,0 +1,221 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ManageBuckets",
+      "Effect": "Allow",
+      "Action": "s3:*",
+      "Resource": [
+        "arn:aws:s3:::arcade-lab-functions-*",
+        "arn:aws:s3:::arcade-lab-hashes-*",
+        "arn:aws:s3:::arcade-lab-layers-*",
+        "arn:aws:s3:::arcade-lab-functions-*/*",
+        "arn:aws:s3:::arcade-lab-hashes-*/*",
+        "arn:aws:s3:::arcade-lab-layers-*/*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "s3:ResourceAccount": "791209948343"
+        }
+      }
+    },
+    {
+      "Sid": "ReadFunction",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:GetFunction",
+        "lambda:GetFunctionCodeSigningConfig",
+        "lambda:GetFunctionConfiguration",
+        "lambda:ListTags",
+        "lambda:ListVersionsByFunction"
+      ],
+      "Resource": [
+        "arn:aws:lambda:eu-central-1:791209948343:function:ArcadeLabContact",
+        "arn:aws:lambda:eu-central-1:791209948343:function:ArcadeLabContact:*"
+      ]
+    },
+    {
+      "Sid": "ReadParameters",
+      "Effect": "Allow",
+      "Action": [
+        "ssm:GetParameter",
+        "ssm:GetParameters",
+        "ssm:ListTagsForResource"
+      ],
+      "Resource": "arn:aws:ssm:eu-central-1:791209948343:parameter/arcade-lab.io/*"
+    },
+    {
+      "Sid": "DescribeParameters",
+      "Effect": "Allow",
+      "Action": "ssm:DescribeParameters",
+      "Resource": "*"
+    },
+    {
+      "Sid": "DescribeKeys",
+      "Effect": "Allow",
+      "Action": "kms:DescribeKey",
+      "Resource": "arn:aws:kms:eu-central-1:791209948343:key/*"
+    },
+    {
+      "Sid": "ReadSesIdentities",
+      "Effect": "Allow",
+      "Action": [
+        "ses:GetIdentityDkimAttributes",
+        "ses:GetIdentityVerificationAttributes"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ReadRoles",
+      "Effect": "Allow",
+      "Action": [
+        "iam:GetRole",
+        "iam:GetRolePolicy",
+        "iam:ListAttachedRolePolicies",
+        "iam:ListInstanceProfilesForRole",
+        "iam:ListRolePolicies",
+        "iam:ListRoleTags"
+      ],
+      "Resource": [
+        "arn:aws:iam::791209948343:role/ArcadeLabContactRole",
+        "arn:aws:iam::791209948343:role/ArcadeLabDeployRole",
+        "arn:aws:iam::791209948343:role/ArcadeLabInvokerRole"
+      ]
+    },
+    {
+      "Sid": "ReadOidcProviders",
+      "Effect": "Allow",
+      "Action": "iam:GetOpenIDConnectProvider",
+      "Resource": [
+        "arn:aws:iam::791209948343:oidc-provider/oidc.vercel.com/arcade-lab",
+        "arn:aws:iam::791209948343:oidc-provider/token.actions.githubusercontent.com"
+      ]
+    },
+    {
+      "Sid": "ListOidcProviders",
+      "Effect": "Allow",
+      "Action": "iam:ListOpenIDConnectProviders",
+      "Resource": "*"
+    },
+    {
+      "Sid": "CreateFunction",
+      "Effect": "Allow",
+      "Action": "lambda:CreateFunction",
+      "Resource": "arn:aws:lambda:eu-central-1:791209948343:function:ArcadeLabContact"
+    },
+    {
+      "Sid": "PassContactRole",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::791209948343:role/ArcadeLabContactRole",
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": "lambda.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "WriteParameters",
+      "Effect": "Allow",
+      "Action": [
+        "ssm:AddTagsToResource",
+        "ssm:DeleteParameter",
+        "ssm:PutParameter",
+        "ssm:RemoveTagsFromResource"
+      ],
+      "Resource": "arn:aws:ssm:eu-central-1:791209948343:parameter/arcade-lab.io/*"
+    },
+    {
+      "Sid": "VerifySesDomain",
+      "Effect": "Allow",
+      "Action": [
+        "ses:VerifyDomainDkim",
+        "ses:VerifyDomainIdentity"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "WriteRolesUnderBoundary",
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateRole",
+        "iam:PutRolePermissionsBoundary",
+        "iam:PutRolePolicy"
+      ],
+      "Resource": [
+        "arn:aws:iam::791209948343:role/ArcadeLabContactRole",
+        "arn:aws:iam::791209948343:role/ArcadeLabDeployRole",
+        "arn:aws:iam::791209948343:role/ArcadeLabInvokerRole"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "iam:PermissionsBoundary": "arn:aws:iam::791209948343:policy/ArcadeLabRoleBoundary"
+        }
+      }
+    },
+    {
+      "Sid": "AttachBasicExecutionUnderBoundary",
+      "Effect": "Allow",
+      "Action": "iam:AttachRolePolicy",
+      "Resource": "arn:aws:iam::791209948343:role/ArcadeLabContactRole",
+      "Condition": {
+        "StringEquals": {
+          "iam:PermissionsBoundary": "arn:aws:iam::791209948343:policy/ArcadeLabRoleBoundary"
+        },
+        "ArnEquals": {
+          "iam:PolicyARN": "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+        }
+      }
+    },
+    {
+      "Sid": "ManageRoles",
+      "Effect": "Allow",
+      "Action": [
+        "iam:DeleteRole",
+        "iam:DeleteRolePolicy",
+        "iam:DetachRolePolicy",
+        "iam:TagRole",
+        "iam:UntagRole",
+        "iam:UpdateAssumeRolePolicy",
+        "iam:UpdateRole"
+      ],
+      "Resource": [
+        "arn:aws:iam::791209948343:role/ArcadeLabContactRole",
+        "arn:aws:iam::791209948343:role/ArcadeLabDeployRole",
+        "arn:aws:iam::791209948343:role/ArcadeLabInvokerRole"
+      ]
+    },
+    {
+      "Sid": "UpdateOidcProviders",
+      "Effect": "Allow",
+      "Action": [
+        "iam:AddClientIDToOpenIDConnectProvider",
+        "iam:RemoveClientIDFromOpenIDConnectProvider",
+        "iam:TagOpenIDConnectProvider",
+        "iam:UntagOpenIDConnectProvider",
+        "iam:UpdateOpenIDConnectProviderThumbprint"
+      ],
+      "Resource": [
+        "arn:aws:iam::791209948343:oidc-provider/oidc.vercel.com/arcade-lab",
+        "arn:aws:iam::791209948343:oidc-provider/token.actions.githubusercontent.com"
+      ]
+    },
+    {
+      "Sid": "DenyBoundaryRemoval",
+      "Effect": "Deny",
+      "Action": "iam:DeleteRolePermissionsBoundary",
+      "Resource": "*"
+    },
+    {
+      "Sid": "DenyBoundaryTampering",
+      "Effect": "Deny",
+      "Action": [
+        "iam:CreatePolicyVersion",
+        "iam:DeletePolicy",
+        "iam:DeletePolicyVersion",
+        "iam:SetDefaultPolicyVersion"
+      ],
+      "Resource": "arn:aws:iam::791209948343:policy/ArcadeLabRoleBoundary"
+    }
+  ]
+}

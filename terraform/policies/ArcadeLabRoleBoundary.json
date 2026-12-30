@@ -1,0 +1,125 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ContactLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Resource": [
+        "arn:aws:logs:eu-central-1:791209948343:log-group:/aws/lambda/ArcadeLabContact",
+        "arn:aws:logs:eu-central-1:791209948343:log-group:/aws/lambda/ArcadeLabContact:*"
+      ]
+    },
+    {
+      "Sid": "ContactParameters",
+      "Effect": "Allow",
+      "Action": "ssm:GetParameters",
+      "Resource": "arn:aws:ssm:eu-central-1:791209948343:parameter/arcade-lab.io/*"
+    },
+    {
+      "Sid": "ContactDecrypt",
+      "Effect": "Allow",
+      "Action": "kms:Decrypt",
+      "Resource": "arn:aws:kms:eu-central-1:791209948343:key/*",
+      "Condition": {
+        "StringEquals": {
+          "kms:ViaService": "ssm.eu-central-1.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "ContactEmail",
+      "Effect": "Allow",
+      "Action": "ses:SendEmail",
+      "Resource": "arn:aws:ses:*:791209948343:identity/*",
+      "Condition": {
+        "StringEquals": {
+          "ses:FromAddress": "contact@arcade-lab.io"
+        }
+      }
+    },
+    {
+      "Sid": "InvokeContact",
+      "Effect": "Allow",
+      "Action": "lambda:InvokeFunction",
+      "Resource": [
+        "arn:aws:lambda:eu-central-1:791209948343:function:ArcadeLabContact",
+        "arn:aws:lambda:eu-central-1:791209948343:function:ArcadeLabContact:*"
+      ]
+    },
+    {
+      "Sid": "DeployContact",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:CreateAlias",
+        "lambda:GetFunction",
+        "lambda:GetFunctionConfiguration",
+        "lambda:PublishVersion",
+        "lambda:UpdateAlias",
+        "lambda:UpdateFunctionCode",
+        "lambda:UpdateFunctionConfiguration"
+      ],
+      "Resource": [
+        "arn:aws:lambda:eu-central-1:791209948343:function:ArcadeLabContact",
+        "arn:aws:lambda:eu-central-1:791209948343:function:ArcadeLabContact:*"
+      ]
+    },
+    {
+      "Sid": "DeployLayers",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:GetLayerVersion",
+        "lambda:PublishLayerVersion"
+      ],
+      "Resource": [
+        "arn:aws:lambda:eu-central-1:791209948343:layer:Axios",
+        "arn:aws:lambda:eu-central-1:791209948343:layer:Axios:*",
+        "arn:aws:lambda:eu-central-1:791209948343:layer:Validator",
+        "arn:aws:lambda:eu-central-1:791209948343:layer:Validator:*"
+      ]
+    },
+    {
+      "Sid": "DeployArtifacts",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:ListBucket",
+        "s3:PutObject"
+      ],
+      "Resource": [
+        "arn:aws:s3:::arcade-lab-functions-*",
+        "arn:aws:s3:::arcade-lab-hashes-*",
+        "arn:aws:s3:::arcade-lab-layers-*",
+        "arn:aws:s3:::arcade-lab-functions-*/*",
+        "arn:aws:s3:::arcade-lab-hashes-*/*",
+        "arn:aws:s3:::arcade-lab-layers-*/*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "s3:ResourceAccount": "791209948343"
+        }
+      }
+    },
+    {
+      "Sid": "DeployPassContactRole",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::791209948343:role/ArcadeLabContactRole",
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": "lambda.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "ReadOwnIdentity",
+      "Effect": "Allow",
+      "Action": "sts:GetCallerIdentity",
+      "Resource": "*"
+    }
+  ]
+}
