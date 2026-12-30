@@ -4,10 +4,16 @@ data "aws_kms_key" "default" {
   key_id = "alias/aws/ssm"
 }
 
+# The boundary is applied by hand, so Terraform cannot raise its own ceiling.
+locals {
+  role_boundary_arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/ArcadeLabRoleBoundary"
+}
+
 # --- Lambda execution role ---
 
 resource "aws_iam_role" "contact" {
-  name = "ArcadeLabContactRole"
+  name                 = "ArcadeLabContactRole"
+  permissions_boundary = local.role_boundary_arn
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -78,7 +84,8 @@ resource "aws_iam_openid_connect_provider" "vercel" {
 }
 
 resource "aws_iam_role" "invoker" {
-  name = "ArcadeLabInvokerRole"
+  name                 = "ArcadeLabInvokerRole"
+  permissions_boundary = local.role_boundary_arn
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -127,7 +134,8 @@ resource "aws_iam_openid_connect_provider" "github" {
 }
 
 resource "aws_iam_role" "deploy" {
-  name = "ArcadeLabDeployRole"
+  name                 = "ArcadeLabDeployRole"
+  permissions_boundary = local.role_boundary_arn
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
