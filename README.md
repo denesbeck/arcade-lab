@@ -58,6 +58,15 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). Most of the site works without any env vars; the chat widget and contact form need theirs set.
 
+The contact form also needs a Vercel OIDC token to assume its AWS role. With access to the Vercel project, pull one into a separate file so `.env.local` isn't overwritten:
+
+```bash
+vercel link
+vercel env pull .env.development.local
+```
+
+The token is short-lived, so pull again when it expires.
+
 ### Environment variables
 
 | Variable | Purpose |
@@ -142,7 +151,7 @@ Blog metadata is shared with the site. Personal info and projects are mirrored i
 
 The floating widget on every page has two tabs: an AI assistant and the same terminal as `/terminal`.
 
-The assistant calls `/api/chat`, where Claude answers using the MCP server's tool definitions. Tools run server-side and responses stream back as they are generated. Requests are rate limited per IP and globally, and each session has a message cap. Questions are logged with a hashed visitor ID rather than a raw IP address.
+The assistant calls `/api/chat`, where Claude answers using the MCP server's tool definitions. Tools run server-side and responses stream back as they are generated. Requests are rate limited per IP and globally, and each session has a message cap. Questions are logged with a truncated hash of the visitor's IP address.
 
 ## Project Structure
 
