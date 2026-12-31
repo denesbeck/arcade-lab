@@ -8,7 +8,6 @@ resource "vercel_project" "arcade_lab" {
   }
 
   oidc_token_config = {
-    enabled     = true
     issuer_mode = "team"
   }
 }
@@ -19,12 +18,6 @@ resource "vercel_project_environment_variable" "aws_region" {
   key        = "AWS_REGION"
   value      = "eu-central-1"
   target     = ["production"]
-}
-
-# Adopts the variable that already exists in Vercel. Remove once applied.
-import {
-  to = vercel_project_environment_variable.aws_role_arn
-  id = "prj_yJnmpKBmpqjtME6BATD7habvf0sO/YgGBzCDn2fRB05CD"
 }
 
 resource "vercel_project_environment_variable" "aws_role_arn" {
