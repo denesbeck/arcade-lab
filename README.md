@@ -1,61 +1,128 @@
 # Arcade Lab
 
-Personal portfolio and technical blog of **Denes Beck** -- Software Engineer based in Budapest, Hungary.
+Personal site and technical blog of **Denes Beck**, a Senior DevEx/Platform Engineer based in Budapest, Hungary.
 
 Live at [arcade-lab.io](https://arcade-lab.io)
 
 ## Overview
 
-Arcade Lab is a portfolio site featuring a retro/arcade-inspired dark theme with a custom monospace font (DepartureMono), animated UI elements, and a full-featured MDX-powered blog. The site showcases personal projects, technical writing, professional background, and provides a contact form backed by AWS Lambda.
+A retro, arcade-inspired site set in a monospace pixel font (DepartureMono). It covers platform engineering, cloud infrastructure, and developer tooling through project write-ups and an MDX blog.
 
-It also includes an **MCP server** for Claude Code integration and an **AI-powered chat widget** that lets visitors ask questions about blog posts, projects, and the author.
+This repository holds everything behind it:
 
-The repository now also houses the **contact Lambda source code, its layers, and the Terraform configuration** that provisions every piece of cloud infrastructure (AWS, Cloudflare DNS, Vercel project settings). One workspace, one apply, end-to-end OIDC — no static cloud credentials anywhere.
+- **`app/`**: the Next.js site, including an AI chat widget and an interactive terminal
+- **`mcp-server/`**: an MCP server exposing the site's content as tools, which the chat widget also uses
+- **`lambda/`**: the contact form backend and its layers
+- **`terraform/`**: the AWS, Cloudflare, and Vercel configuration
 
 ## Pages
 
-- **Home** -- Minimalist greeting with a contact CTA
-- **Work** -- Portfolio of projects with tech stack, highlights, and links to related blog posts
-- **About** -- Bio, skills (19 technologies), certificates (AWS Developer Associate, AWS CloudOps Associate, Terraform Associate), and social links
-- **Blog** -- 30 MDX-based technical posts covering topics like building a home server, developing a custom VCS in Go, CloudGoat ethical hacking write-ups, CI/CD pipelines, and AWS Lambda deployments. Supports tag-based filtering.
-- **Contact** -- Form protected by Cloudflare Turnstile CAPTCHA, submitted via AWS Lambda
+| Route | What's there |
+|---|---|
+| `/` | Intro, tech stack, featured work, and latest posts |
+| `/work` | Active and archived projects, with highlights, tech stack, and related posts |
+| `/blog` | Technical posts with tag filtering, read time, and recommendations |
+| `/about` | Bio, skills, and certifications, laid out as an RPG character sheet |
+| `/contact` | Contact form protected by Cloudflare Turnstile |
+| `/terminal` | The site as a shell: `ls`, `cd`, `whoami`, `open`, and more. It also powers the 404 page |
+| `/feed.xml` | RSS feed |
 
 ## Tech Stack
 
 | Category | Technologies |
 |---|---|
-| Framework | Next.js 16, React 19, TypeScript |
-| Styling | Tailwind CSS v4, MUI Material |
-| Content | MDX with rehype-highlight (Nord theme), remark-gfm, Mermaid diagrams |
-| Backend | AWS Lambda via `@aws-sdk/client-lambda`, Cloudflare Turnstile |
-| AI / Chat | Claude API (`@anthropic-ai/sdk`), MCP SDK (`@modelcontextprotocol/sdk`) |
-| Build | Turbopack |
-| Testing | Vitest |
-| Code Quality | Biome (lint + format), Husky, lint-staged |
-| CI/CD | GitHub Actions (Biome, npm audit, GitGuardian, SonarCloud) |
-| Infra as Code | Terraform managed via HCP Terraform (`hashicorp/aws`, `cloudflare/cloudflare`, `vercel/vercel`) |
-| Auth | OIDC federation everywhere (HCP→AWS, Vercel→AWS, GitHub Actions→AWS) |
+| Framework | Next.js (App Router, Turbopack), React, TypeScript |
+| Styling | Tailwind CSS, MUI |
+| Content | MDX, remark-gfm, rehype-highlight, Mermaid |
+| Backend | AWS Lambda, SES, SSM Parameter Store, Cloudflare Turnstile |
+| AI | Claude API, Model Context Protocol SDK |
+| Testing and code quality | Vitest, Biome, Husky, lint-staged |
+| CI/CD | GitHub Actions, GitGuardian, SonarCloud |
+| Infrastructure | Terraform on HCP Terraform, Vercel |
 | Analytics | Vercel Analytics, Vercel Speed Insights |
-| SEO | JSON-LD structured data, dynamic sitemap, OpenGraph/Twitter cards |
+
+## Getting Started
+
+### Prerequisites
+
+- Node.js and npm (CI's Node version is set in `.github/workflows/main.yml`)
+- Docker, needed only when committing dependency changes (see [Lockfile sync](#lockfile-sync))
+
+### Run locally
+
+```bash
+npm install
+cp .env.example .env.local
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000). Most of the site works without any env vars; the chat widget and contact form need theirs set.
+
+### Environment variables
+
+| Variable | Purpose |
+|---|---|
+| `ANTHROPIC_API_KEY` | Claude API key for the chat widget |
+| `AWS_REGION` | Region of the contact Lambda |
+| `AWS_ROLE_ARN` | IAM role the site assumes via Vercel OIDC to invoke the Lambda |
+| `CONTACT_LAMBDA` | Name of the contact Lambda function |
+| `NEXT_PUBLIC_DOMAIN` | Public domain, used in metadata, the sitemap, and the RSS feed |
+| `NEXT_PUBLIC_TS_SITE_KEY` | Cloudflare Turnstile site key |
+| `NEXT_PUBLIC_SHOW_ALL_BLOG_POSTS` | Set to `1` locally to preview hidden and future-dated posts |
+
+Except for the local-only preview flag, Terraform manages these in `terraform/vercel.tf`. They target the **production** environment only, so preview deployments and a default `vercel env pull` don't receive them.
+
+### Scripts
+
+| Command | Description |
+|---|---|
+| `npm run dev` | Start the dev server |
+| `npm run build` | Create a production build |
+| `npm run start` | Serve the production build |
+| `npm run lint` | Lint with Biome and apply safe fixes |
+| `npm run format` | Format with Biome |
+| `npm test` | Run the site and MCP server tests |
+| `npm run test:watch` | Run tests in watch mode |
+| `npm run test:coverage` | Run tests with coverage |
+| `npm run lock:sync` | Update the lockfile inside a Linux container |
+
+The pre-commit hook runs Biome on staged files.
+
+### Lockfile sync
+
+CI's `npm ci` needs Linux-only optional dependencies that npm on macOS can drop from `package-lock.json`. When `package.json` or the lockfile is staged, the pre-commit hook runs `lock:sync` in Docker and stages the result, so Docker must be running.
+
+Never delete and regenerate `package-lock.json` on macOS.
+
+## Writing a Blog Post
+
+1. Add the post as an `.mdx` file in `app/blog/_config/markdown/`.
+2. Add its entry (slug, title, description, date, tags) to `app/blog/_config/metadata.ts`.
+3. Add its cover in `app/blog/_config/data.tsx`.
+
+Posts dated in the future stay unpublished until that date. If you retire a slug, add a redirect in `app/blog/_config/redirects.ts`. For Claude Code users, the `new-post` skill in `.claude/skills/` covers the full process.
 
 ## MCP Server
 
-The `mcp-server/` directory contains a standalone [Model Context Protocol](https://modelcontextprotocol.io/) server that exposes blog posts, personal info, and projects as tools. It's designed for use with Claude Code via stdio transport.
-
-### Available Tools
+`mcp-server/` is a [Model Context Protocol](https://modelcontextprotocol.io/) server that runs locally over stdio. It is not deployed on its own.
 
 | Tool | Description |
 |---|---|
-| `search_blog_posts` | Keyword search across blog post titles, descriptions, and tags |
-| `get_blog_post` | Retrieve full content of a specific blog post by ID |
-| `list_blog_posts` | List all published blog posts with metadata |
-| `get_about_info` | Get personal info, skills, certifications, and social links |
-| `list_projects` | List portfolio projects with tech stack and highlights |
-| `list_tags` | List all unique blog post tags |
+| `search_blog_posts` | Search posts by keyword across titles, descriptions, and tags |
+| `get_blog_post` | Get the full content of a post by ID |
+| `list_blog_posts` | List published posts, optionally by tag |
+| `get_about_info` | Get bio, skills, certifications, and social links |
+| `list_projects` | List projects, optionally by status |
+| `list_tags` | List all blog tags |
 
-### Setup for Claude Code
+Install its dependencies:
 
-Add to your Claude Code MCP configuration:
+```bash
+cd mcp-server
+npm install
+```
+
+Then add it to your MCP client configuration:
 
 ```json
 {
@@ -69,223 +136,75 @@ Add to your Claude Code MCP configuration:
 }
 ```
 
-### MCP Server Development
-
-```bash
-cd mcp-server
-npm install
-npm run dev
-```
+Blog metadata is shared with the site. Personal info and projects are mirrored in `mcp-server/src/data/`, so update them there too when they change in `app/`.
 
 ## Chat Widget
 
-A floating AI chat widget is available on every page. It uses the Claude API with the same tool definitions as the MCP server to answer visitor questions about blog posts, projects, and the author.
+The floating widget on every page has two tabs: an AI assistant and the same terminal as `/terminal`.
 
-- Streaming responses (real-time token-by-token display)
-- Markdown rendering matching the blog's design language
-- Resizable chat window (drag the top-left handle)
-- Rate limiting (per-IP and global caps)
-- Client-side message cap (15 messages per session)
-
-The chat widget calls `/api/chat`, which runs an agentic tool-use loop: Claude decides which tools to call, executes them server-side, and streams the final response back to the client.
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js
-- npm
-
-### Environment Variables
-
-In production, all env vars are managed by Terraform (`terraform/vercel.tf`) and pulled by Vercel automatically. For local development, run `vercel env pull` to fetch them:
-
-```bash
-vercel link        # one-time, links to the existing project
-vercel env pull    # writes .env.local
-```
-
-The full set of env vars used by the app:
-
-| Variable | Purpose |
-|---|---|
-| `AWS_REGION` | AWS region for the contact Lambda (`eu-central-1`) |
-| `AWS_ROLE_ARN` | IAM role the Vercel runtime assumes via OIDC to invoke Lambda |
-| `CONTACT_LAMBDA` | Lambda function name (`ArcadeLabContact`) |
-| `ANTHROPIC_API_KEY` | Claude API key for the chat widget |
-| `NEXT_PUBLIC_DOMAIN` | Public site domain (used in metadata / OG tags) |
-| `NEXT_PUBLIC_SHOW_ALL_BLOG_POSTS` | Set to `1` to show hidden and future-dated blog posts (for local previewing) |
-| `NEXT_PUBLIC_TS_SITE_KEY` | Cloudflare Turnstile site key for the contact form |
-| `VERCEL_OIDC_TOKEN` | Auto-injected by Vercel at runtime; exchanged for AWS STS credentials |
-
-### Development
-
-```bash
-npm install
-npm run dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) to view the site.
-
-### Build
-
-```bash
-npm run build
-```
-
-### Lint & Format
-
-```bash
-npm run lint
-npm run format
-```
-
-Both run automatically on staged files via the pre-commit hook.
-
-### Tests
-
-```bash
-npm test              # run once
-npm run test:watch    # watch mode
-npm run test:coverage # with coverage
-```
-
-### Lockfile Sync
-
-`package-lock.json` must be regenerated inside Linux so CI's `npm ci` finds the Linux-only optional native binaries (e.g. `lightningcss-linux-x64-gnu`). Use:
-
-```bash
-npm run lock:sync     # runs npm install inside a node:24 Docker container
-```
-
-Never delete and regenerate `package-lock.json` on macOS — Linux-only transitive deps get dropped and CI breaks.
+The assistant calls `/api/chat`, where Claude answers using the MCP server's tool definitions. Tools run server-side and responses stream back as they are generated. Requests are rate limited per IP and globally, and each session has a message cap. Questions are logged with a hashed visitor ID rather than a raw IP address.
 
 ## Project Structure
 
 ```
 app/
-├── (home)/              # Home page (route group)
-├── about/               # About page with bio, skills, certificates
-├── api/
-│   └── chat/            # Chat API route (Claude API + tool execution)
-├── blog/                # Blog listing + dynamic [id] pages
-│   └── _config/
-│       ├── data.tsx     # Blog entry metadata
-│       └── markdown/    # MDX blog posts
-├── contact/             # Contact form with Turnstile + Lambda
-├── work/                # Portfolio projects page
-│   └── _config/
-│       └── data.ts      # Project metadata
-├── _components/         # Shared UI components
-│   └── ChatWidget/      # AI chat widget (floating, resizable, streaming)
-├── _config/             # Navigation config
+├── (home)/, about/, blog/, contact/, terminal/, work/   # Pages
+├── api/chat/            # Chat API route
+├── feed.xml/            # RSS feed
+├── _components/         # Shared UI, including ChatWidget
+├── _config/             # Navigation and site stats
 └── _hooks/              # Shared hooks
-mcp-server/
-├── src/
-│   ├── index.ts         # MCP server entry point (stdio transport)
-│   ├── tools.ts         # Tool definitions and execution logic
-│   ├── search.ts        # Blog post keyword search
-│   ├── search.test.ts   # Search unit tests (Vitest)
-│   ├── types.ts         # Shared TypeScript interfaces
-│   └── data/            # Data loaders (blog, about, projects)
-├── package.json
-└── tsconfig.json
-public/
-├── avatars/             # Profile image
-├── blog/                # Blog cover images (sm, x, full)
-├── fonts/               # DepartureMono-Regular.woff2
-└── logo/                # Site logos
+mcp-server/src/
+├── index.ts             # Server entry point
+├── tools.ts             # Tool definitions and execution, shared with /api/chat
+├── search.ts            # Blog search
+└── data/                # Blog, about, and project data
 lambda/
-├── functions/
-│   └── contact/         # Contact form handler (Node.js 22)
-│       ├── index.js
-│       ├── package.json
-│       └── config.json  # Function name, runtime, IAM role, layer versions
-├── layers/
-│   ├── axios/           # HTTP client layer
-│   └── validator/       # Input validation layer
-└── scripts/             # Deploy helpers (zip, hash, alias resolution)
+├── functions/contact/   # Contact form handler
+├── layers/              # Shared dependencies
+└── scripts/             # Deploy helpers
 terraform/
-├── providers.tf         # HCP Terraform cloud block + AWS/CF/Vercel providers
-├── main.tf              # Module composition
-├── variables.tf         # Sensitive vars sourced from HCP
-├── outputs.tf
-├── vercel.tf            # Vercel project + env vars (imports the existing project)
-└── modules/
-    ├── core/            # Lambda function, S3 buckets, SES + DKIM, SSM params, CF DNS
-    └── iam/             # Roles + OIDC providers (HCP, Vercel, GitHub Actions)
+├── vercel.tf            # Vercel project and env vars
+├── modules/core/        # Lambda, S3, SES, SSM, Cloudflare DNS
+├── modules/iam/         # Roles and OIDC providers
+└── policies/            # IAM policies applied by hand
+public/                  # Fonts, logos, and blog images
 ```
 
-Underscore-prefixed directories (`_components`, `_config`, `_hooks`, `_utils`) are co-located with their routes but excluded from Next.js routing.
+Underscore-prefixed directories sit next to the routes that use them and are excluded from Next.js routing.
 
-## Infrastructure & Automation
-
-All cloud infrastructure is managed via a single HCP Terraform workspace (`arcade-lab`). Terraform coordinates three providers (AWS, Cloudflare, Vercel) and authenticates to each without any long-lived credentials — AWS via OIDC, the others via sensitive API tokens stored in HCP.
-
-### Automation Flow
+## Infrastructure and Deployment
 
 ```mermaid
-graph TB
-    DEV[git push to main]
+graph LR
+    DEV[git push]
 
-    subgraph GH[GitHub Actions]
-        CI[main.yml<br/>tests + lint + scan]
-        LDA[deploy-lambda.yml<br/>zip + S3 + publish]
-    end
+    DEV --> CI[GitHub Actions<br/>main.yml]
+    DEV --> VRC[Vercel<br/>Next.js site]
+    DEV -->|lambda/**| LDA[GitHub Actions<br/>deploy-lambda.yml]
+    DEV -->|terraform/**| TF[HCP Terraform]
 
-    subgraph HCP[HCP Terraform]
-        TF[arcade-lab workspace<br/>plan + apply]
-    end
-
-    subgraph VRC[Vercel]
-        APP[Next.js auto-deploy]
-        TOK[VERCEL_OIDC_TOKEN<br/>injected at runtime]
-    end
-
-    subgraph AWS
-        IAM[IAM roles +<br/>3 OIDC providers]
-        LAM[Lambda<br/>ArcadeLabContact]
-        STORE[S3 + SSM + SES]
-    end
-
-    subgraph CF[Cloudflare]
-        DNS[SES verification +<br/>DKIM CNAMEs]
-    end
-
-    DEV -->|always| CI
-    DEV -->|lambda/** changes| LDA
-    DEV -->|terraform/** changes| TF
-    DEV -->|push to main| APP
-
-    LDA -->|OIDC<br/>ArcadeLabDeployRole| STORE
-    LDA -->|OIDC<br/>ArcadeLabDeployRole| LAM
-
-    TF -->|OIDC<br/>HCPTerraformRole| IAM
-    TF -->|OIDC<br/>HCPTerraformRole| LAM
-    TF -->|OIDC<br/>HCPTerraformRole| STORE
-    TF -->|CF API token| DNS
-    TF -->|Vercel API token| APP
-
-    APP --- TOK
-    TOK -->|OIDC<br/>ArcadeLabInvokerRole| LAM
-    LAM --> STORE
+    LDA -->|OIDC| AWS[AWS<br/>Lambda, S3, SES, SSM, IAM]
+    TF -->|OIDC| AWS
+    TF -->|API token| CF[Cloudflare DNS]
+    TF -->|API token| VRC
+    VRC -->|OIDC| AWS
 ```
 
-### IAM Role Inventory
+- **Site**: Vercel deploys `main` to production. Separately, `main.yml` runs tests, Biome, npm audit, GitGuardian, and SonarCloud on pushes to `main` and on pull requests.
+- **Lambda**: `deploy-lambda.yml` runs on any branch when `lambda/**` changes. The branch determines the alias: `main` → `prod`, `release/*` → `staging`, `test/*` → `test`, everything else → `dev`. Functions whose code and config hashes are unchanged are skipped.
+- **Infrastructure**: HCP Terraform plans and applies changes in `terraform/`. It creates the Lambda function, while `deploy-lambda.yml` owns its code and configuration.
 
-| Role | Trusted by | Used for |
+### IAM roles
+
+All access to AWS uses short-lived credentials via OIDC, with no static AWS keys.
+
+| Role | Assumed by | Used for |
 |---|---|---|
-| `HCPTerraformRole` | HCP Terraform OIDC | Provisioning all infrastructure |
-| `ArcadeLabContactRole` | Lambda service | Function execution (SSM, SES, KMS) |
-| `ArcadeLabInvokerRole` | Vercel OIDC | Invoking the Lambda from the Next.js runtime |
-| `ArcadeLabDeployRole` | GitHub Actions OIDC | Zipping & deploying Lambda code/layers |
+| `HCPTerraformPlanRole` | HCP Terraform | Read-only plans |
+| `HCPTerraformRole` | HCP Terraform | Applying infrastructure changes |
+| `ArcadeLabDeployRole` | GitHub Actions | Deploying Lambda code and layers |
+| `ArcadeLabInvokerRole` | Vercel | Invoking the contact Lambda from the site |
+| `ArcadeLabContactRole` | AWS Lambda | Reading parameters and sending email |
 
-## Deployment
-
-There are three independent deploy paths, all triggered by pushes to `main`:
-
-- **Next.js app** → Vercel auto-deploys on every push. The CI workflow (`main.yml`) runs tests, Biome lint, npm audit, GitGuardian, and SonarCloud in parallel.
-- **Lambda code & layers** → `deploy-lambda.yml` only runs when paths under `lambda/**` change. It uses hash comparison (stored in S3) to skip rebuilds when neither code nor config has actually changed.
-- **Infrastructure** → HCP Terraform watches the `terraform/` directory via VCS integration. Plans run automatically on PRs; applies run on merges to `main`.
-
-The MCP server is not deployed -- it runs locally as a stdio process for Claude Code.
+The `ArcadeLab*` roles are managed by Terraform and capped by a permissions boundary. The boundary and the HCP Terraform roles are applied by hand; see [`terraform/policies/README.md`](terraform/policies/README.md).
