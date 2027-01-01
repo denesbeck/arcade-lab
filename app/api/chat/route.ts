@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import Anthropic from '@anthropic-ai/sdk'
 import type {
   MessageParam,
@@ -8,6 +7,7 @@ import type {
 } from '@anthropic-ai/sdk/resources/messages'
 import { executeTool, TOOL_DEFINITIONS } from '@mcp/tools'
 import { checkRateLimit } from './rate-limit'
+import { getVisitorId } from './visitor-id'
 
 const SYSTEM_PROMPT = `You are a helpful assistant for Denes Beck's portfolio website (Arcade Lab). You have access to tools that let you search and retrieve blog posts, personal information, and project details.
 
@@ -67,12 +67,10 @@ export async function POST(request: Request) {
               .map((block) => (block?.type === 'text' ? block.text : ''))
               .join(' ')
           : ''
-    // Hashed so visitors can be grouped per session without storing raw IPs.
-    const visitor = createHash('sha256').update(ip).digest('hex').slice(0, 12)
     console.log(
       JSON.stringify({
         event: 'chat_question',
-        visitor,
+        visitor: getVisitorId(ip),
         turn: messages.length,
         question: question.slice(0, 1000),
       })

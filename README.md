@@ -74,6 +74,7 @@ The token is short-lived, so pull again when it expires.
 | `ANTHROPIC_API_KEY` | Claude API key for the chat widget |
 | `AWS_REGION` | Region of the contact Lambda |
 | `AWS_ROLE_ARN` | IAM role the site assumes via Vercel OIDC to invoke the Lambda |
+| `CHAT_LOG_SECRET` | Key for hashing visitor IPs in the chat logs; the visitor ID is left out when unset |
 | `CONTACT_LAMBDA` | Name of the contact Lambda function |
 | `NEXT_PUBLIC_DOMAIN` | Public domain, used in metadata, the sitemap, and the RSS feed |
 | `NEXT_PUBLIC_TS_SITE_KEY` | Cloudflare Turnstile site key |
@@ -151,7 +152,7 @@ Blog metadata is shared with the site. Personal info and projects are mirrored i
 
 The floating widget on every page has two tabs: an AI assistant and the same terminal as `/terminal`.
 
-The assistant calls `/api/chat`, where Claude answers using the MCP server's tool definitions. Tools run server-side and responses stream back as they are generated. Requests are rate limited per IP and globally, and each session has a message cap. Questions are logged with a truncated hash of the visitor's IP address.
+The assistant calls `/api/chat`, where Claude answers using the MCP server's tool definitions. Tools run server-side and responses stream back as they are generated. Requests are rate limited per IP and globally, and each session has a message cap. Questions are logged with a keyed hash of the visitor's IP address, never the address itself.
 
 ## Project Structure
 
