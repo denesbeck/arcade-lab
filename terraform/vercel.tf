@@ -44,6 +44,21 @@ resource "vercel_project_environment_variable" "anthropic_api_key" {
   target     = ["production"]
 }
 
+# Keys the visitor hash in the chat logs. Replacing it only breaks grouping
+# with older log entries.
+resource "random_password" "chat_log_secret" {
+  length  = 48
+  special = false
+}
+
+resource "vercel_project_environment_variable" "chat_log_secret" {
+  project_id = vercel_project.arcade_lab.id
+  sensitive  = true
+  key        = "CHAT_LOG_SECRET"
+  value      = random_password.chat_log_secret.result
+  target     = ["production"]
+}
+
 resource "vercel_project_environment_variable" "public_domain" {
   project_id = vercel_project.arcade_lab.id
   sensitive  = false
